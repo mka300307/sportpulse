@@ -250,9 +250,10 @@ function EventsPage() {
   }
 
 
+
   async function removeEvent(event: SportEvent) {
     const confirmed = window.confirm(
-      `Yakin ingin menghapus event "${event.name}"?\n\nEvent yang memiliki transaksi, skenario, atau catatan keputusan tidak bisa dihapus.`
+      `Yakin ingin menghapus event "${event.name}"?\n\nSemua data terkait seperti transaksi anggaran, kategori anggaran, skenario, catatan keputusan, peringatan risiko, anggota, dan undangan juga akan ikut dihapus.`
     )
 
     if (!confirmed) return
@@ -262,43 +263,6 @@ function EventsPage() {
     try {
       const db = requireSupabase()
 
-      // Periksa data yang masih terhubung dengan event
-      const checks = await Promise.all([
-        db.from('budget_transactions')
-          .select('id', { count: 'exact', head: true })
-          .eq('event_id', event.id),
-
-        db.from('scenarios')
-          .select('id', { count: 'exact', head: true })
-          .eq('event_id', event.id),
-
-        db.from('decision_notes')
-          .select('id', { count: 'exact', head: true })
-          .eq('event_id', event.id),
-      ])
-
-      const checkError = checks.find(result => result.error)
-      if (checkError?.error) throw checkError.error
-
-      const hasRelatedData = checks.some(
-        result => (result.count || 0) > 0
-      )
-
-      if (hasRelatedData) {
-        throw new Error(
-          'Event tidak bisa dihapus karena masih memiliki transaksi anggaran, skenario, atau catatan keputusan. Hapus atau pindahkan data terkait terlebih dahulu.'
-        )
-      }
-
-      // Hapus keanggotaan event
-      const { error: memberError } = await db
-        .from('event_members')
-        .delete()
-        .eq('event_id', event.id)
-
-      if (memberError) throw memberError
-
-      // Hapus event
       const { error } = await db
         .from('events')
         .delete()
@@ -308,9 +272,15 @@ function EventsPage() {
 
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal menghapus event')
+      console.error('GAGAL MENGHAPUS EVENT:', e)
+      setError(
+        e instanceof Error
+          ? `Gagal menghapus event: ${e.message}`
+          : 'Gagal menghapus event.'
+      )
     }
   }
+
 
   return (
     <>
